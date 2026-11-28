@@ -24,16 +24,8 @@
   const STORAGE_KEY = 'csa_cart_v1';
   const NAME_STORAGE_KEY = 'csa_customer_name_v1';
 
-  // Fallback SVG data-URI caso alguma imagem externa falhe
-  const FALLBACK_IMG =
-    'data:image/svg+xml;utf8,' +
-    encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">' +
-        '<rect width="600" height="600" fill="#EDE7DD"/>' +
-        '<text x="50%" y="48%" dominant-baseline="middle" text-anchor="middle" fill="#0F291E" font-family="Georgia, serif" font-size="42" font-weight="bold">CSA</text>' +
-        '<text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#C59B43" font-family="Georgia, serif" font-size="22">1974</text>' +
-      '</svg>'
-    );
+  // Fallback usando a logo oficial da CSA caso alguma imagem falhe
+  const FALLBACK_IMG = './assets/logo-csa.png';
 
   // =========================================================================
   // UTILITÁRIOS E ÍNDICE DE PRODUTOS
@@ -132,6 +124,8 @@
       const dx = (cw - dw) / 2;
       const dy = (ch - dh) / 2;
 
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(img, dx, dy, dw, dh);
     }
 
@@ -952,7 +946,7 @@
     lines.push('Aguardo retorno com disponibilidade e frete. Obrigado(a)!');
 
     const text = encodeURIComponent(lines.join('\n'));
-    const phone = window.CSA_WHATSAPP_NUMBER || '5561981621075';
+    const phone = window.CSA_WHATSAPP_NUMBER || '559681365181';
     return `https://wa.me/${phone}?text=${text}`;
   }
 
