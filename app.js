@@ -93,6 +93,9 @@
     let currentFrameIndex = 0;
     let targetFrameIndex = 0;
     let rafPending = false;
+    // Quadro realmente pintado no canvas e sentido do scroll (1 = descendo, -1 = subindo)
+    let drawnIndex = -1;
+    let direction = 1;
 
     function getFrameUrl(indexZeroBased) {
       const num = padFrame(indexZeroBased + 1, HERO_VIDEO_CONFIG.padLength);
@@ -107,8 +110,9 @@
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
+        // Redimensionar limpa o canvas: repinta o quadro que já estava na tela
+        drawFrame(currentFrameIndex, true);
       }
-      drawFrame(currentFrameIndex);
     }
 
     // Desenha mantendo object-fit: cover no canvas
@@ -130,29 +134,42 @@
       ctx.drawImage(img, dx, dy, dw, dh);
     }
 
-    // Se o frame exato ainda estiver carregando, busca o frame pronto mais próximo
-    function findNearestLoadedFrame(idx) {
-      if (frames[idx] && frames[idx].complete && frames[idx].naturalWidth > 0) {
-        return frames[idx];
-      }
-      for (let offset = 1; offset < total; offset++) {
-        const prev = idx - offset;
-        if (prev >= 0 && frames[prev] && frames[prev].complete && frames[prev].naturalWidth > 0) {
-          return frames[prev];
-        }
-        const next = idx + offset;
-        if (next < total && frames[next] && frames[next].complete && frames[next].naturalWidth > 0) {
-          return frames[next];
-        }
-      }
-      return null;
+    function isFrameReady(i) {
+      const f = frames[i];
+      return !!(f && f.complete && f.naturalWidth > 0);
     }
 
-    function drawFrame(idx) {
-      const img = findNearestLoadedFrame(idx);
-      if (img) {
-        drawCoverImage(img);
+    // Se o quadro exato ainda não carregou, usa o pronto mais próximo ATRÁS no sentido
+    // do scroll. Antes buscava também à frente: o celular mostrava um quadro adiantado
+    // e, quando o quadro certo terminava de baixar, a imagem voltava para trás.
+    function pickFrameIndex(idx) {
+      if (isFrameReady(idx)) return idx;
+      for (let i = idx - direction; i >= 0 && i < total; i -= direction) {
+        if (isFrameReady(i)) return i;
       }
+      for (let i = idx + direction; i >= 0 && i < total; i += direction) {
+        if (isFrameReady(i)) return i;
+      }
+      return -1;
+    }
+
+    function drawFrame(idx, force = false) {
+      if (force && drawnIndex >= 0 && isFrameReady(drawnIndex)) {
+        drawCoverImage(frames[drawnIndex]);
+        return;
+      }
+      const pick = pickFrameIndex(idx);
+      if (pick < 0) return;
+      if (!force && drawnIndex >= 0) {
+        if (pick === drawnIndex) return;
+        // Nunca recua contra o sentido do scroll (só corrige se o quadro na tela
+        // estiver adiantado em relação ao alvo, caso de carregamento inicial)
+        const goesBack = (pick - drawnIndex) * direction < 0;
+        const drawnIsAhead = (drawnIndex - idx) * direction > 0;
+        if (goesBack && !drawnIsAhead) return;
+      }
+      drawCoverImage(frames[pick]);
+      drawnIndex = pick;
     }
 
     function updateScrollUI(progress) {
@@ -191,13 +208,28 @@
       }
     }
 
+    // Medidas do hero congeladas em px. No mobile a barra do navegador aparece/some
+    // durante o scroll e, conforme o navegador, muda innerHeight e até vh/lvh: se o
+    // progresso usasse essas medidas ao vivo, o quadro saltava para trás sem o dedo
+    // voltar. Só recalcula quando a LARGURA muda (rotação / desktop redimensionado).
+    let frozenWidth = 0;
+    let scrollable = 0;
+
+    function freezeHeroMetrics() {
+      const width = window.innerWidth;
+      if (width === frozenWidth && scrollable > 0) return;
+      frozenWidth = width;
+      container.style.height = '';
+      stickyEl.style.height = '';
+      const stickyHeight = Math.round(stickyEl.getBoundingClientRect().height);
+      const containerHeight = Math.round(container.getBoundingClientRect().height);
+      stickyEl.style.height = `${stickyHeight}px`;
+      container.style.height = `${containerHeight}px`;
+      scrollable = containerHeight - stickyHeight;
+    }
+
     function computeScrollProgress() {
       const rect = container.getBoundingClientRect();
-      // Usa a altura real do bloco sticky (100vh, estável), não window.innerHeight:
-      // no mobile innerHeight muda quando a barra do navegador aparece/some,
-      // o que fazia o progresso (e o quadro) saltar para trás no meio do scroll.
-      const stickyHeight = stickyEl ? stickyEl.offsetHeight : window.innerHeight;
-      const scrollable = container.offsetHeight - stickyHeight;
       if (scrollable <= 0) return 0;
       const scrolled = -rect.top;
       return Math.min(1, Math.max(0, scrolled / scrollable));
@@ -209,6 +241,7 @@
       targetFrameIndex = Math.min(total - 1, Math.max(0, Math.round(progress * (total - 1))));
 
       if (targetFrameIndex !== currentFrameIndex) {
+        direction = targetFrameIndex > currentFrameIndex ? 1 : -1;
         currentFrameIndex = targetFrameIndex;
         drawFrame(currentFrameIndex);
       }
@@ -260,9 +293,8 @@
           frames[idx] = img;
           loadedCount++;
           updateLoaderUI();
-          if (idx === 0 || idx === currentFrameIndex) {
-            drawFrame(currentFrameIndex);
-          }
+          // Quadro novo pode estar mais perto do alvo; drawFrame só avança no sentido do scroll
+          drawFrame(currentFrameIndex);
           resolve();
         };
         img.onerror = () => {
@@ -301,6 +333,7 @@
     window.addEventListener(
       'resize',
       () => {
+        freezeHeroMetrics();
         resizeCanvas();
         onScroll();
       },
@@ -308,6 +341,7 @@
     );
     window.addEventListener('scroll', onScroll, { passive: true });
 
+    freezeHeroMetrics();
     resizeCanvas();
     updateScrollUI(computeScrollProgress());
     preloadFrames();

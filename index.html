@@ -78,6 +78,14 @@
       -webkit-backdrop-filter: blur(18px);
     }
 
+    /* Hero com scroll-scrubbing: lvh = altura com a barra do navegador recolhida,
+       estável no mobile (vh é fallback para navegadores antigos) */
+    #perfume-scroll-container { height: 160vh; height: 160lvh; }
+    #perfume-sticky { height: 100vh; height: 100lvh; }
+    @media (min-width: 768px) {
+      #perfume-scroll-container { height: 210vh; height: 210lvh; }
+    }
+
     /* Hide scrollbar for horizontal category nav on mobile */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
@@ -310,8 +318,8 @@
     <!-- SEÇÃO 1: PERFUMES — HERO INTERATIVO COM SCROLL-SCRUBBING (360vh)    -->
     <!-- =================================================================== -->
     <section id="perfumes" class="relative" aria-label="Destaque Perfumes — Si Giorge Harmonia Ref. 1974">
-      <div id="perfume-scroll-container" class="relative h-[160vh] md:h-[210vh] w-full bg-cream-dark">
-        <div class="sticky top-0 h-screen w-full overflow-hidden">
+      <div id="perfume-scroll-container" class="relative w-full bg-cream-dark">
+        <div id="perfume-sticky" class="sticky top-0 w-full overflow-hidden">
           <!-- Responsive HiDPI Canvas -->
           <canvas
             id="perfume-hero-canvas"
@@ -815,7 +823,7 @@
   </div>
 
   <!-- Scripts -->
-  <script src="./products.js"></script>
-  <script src="./app.js"></script>
+  <script src="./products.js?v=3"></script>
+  <script src="./app.js?v=3"></script>
 </body>
 </html>
