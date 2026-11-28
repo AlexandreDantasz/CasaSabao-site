@@ -84,6 +84,7 @@
     const climaxRight = document.getElementById('climax-right');
 
     if (!container || !canvas) return;
+    const stickyEl = canvas.parentElement;
 
     const ctx = canvas.getContext('2d', { alpha: false });
     const total = HERO_VIDEO_CONFIG.totalFrames;
@@ -192,7 +193,11 @@
 
     function computeScrollProgress() {
       const rect = container.getBoundingClientRect();
-      const scrollable = container.offsetHeight - window.innerHeight;
+      // Usa a altura real do bloco sticky (100vh, estável), não window.innerHeight:
+      // no mobile innerHeight muda quando a barra do navegador aparece/some,
+      // o que fazia o progresso (e o quadro) saltar para trás no meio do scroll.
+      const stickyHeight = stickyEl ? stickyEl.offsetHeight : window.innerHeight;
+      const scrollable = container.offsetHeight - stickyHeight;
       if (scrollable <= 0) return 0;
       const scrolled = -rect.top;
       return Math.min(1, Math.max(0, scrolled / scrollable));
@@ -293,7 +298,14 @@
       await batchLoad(restIndices, 10);
     }
 
-    window.addEventListener('resize', resizeCanvas, { passive: true });
+    window.addEventListener(
+      'resize',
+      () => {
+        resizeCanvas();
+        onScroll();
+      },
+      { passive: true }
+    );
     window.addEventListener('scroll', onScroll, { passive: true });
 
     resizeCanvas();
